@@ -1,0 +1,26 @@
+name: ci
+# Lab 6 / Lab 9: run the tests, train the candidate model, apply the regression gate,
+# and run the drift monitor on every push and pull request.
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  test-and-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10" }
+      - run: pip install -r requirements.txt
+      - name: Unit and integration tests
+        run: python -m unittest discover -s tests -v
+      - name: Train candidate model v3 (tracked with MLflow)
+        run: python src/train.py --model rf2 --run-name ci_candidate --out outputs
+      - name: Regression gate vs v1 baseline
+        run: python src/check_regression.py --baseline baseline_metrics.json --new outputs/metrics.json
+      - name: Drift monitor and retraining check
+        run: python src/monitor_and_retrain.py --out outputs_monitoring
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metrics-and-monitoring
+          path: |
+            outputs/metrics.json
+            outputs_monitoring/monitoring_report.json
